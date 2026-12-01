@@ -1,25 +1,74 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-inter);
+  --color-paper: #eef2f9;
+  --color-sheet: #ffffff;
+  --color-ink: #0f1a3d;
+  --color-muted: #5a6788;
+  --color-ultra: #2740f5;
+  --color-marker: #ffe45c;
+  --font-display: var(--font-unbounded), system-ui, sans-serif;
+  --font-sans: var(--font-golos), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+:root {
+  color-scheme: light;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+/* Миллиметровка: тонкая сетка как на листе для графиков. */
+body {
+  background-color: var(--color-paper);
+  background-image:
+    linear-gradient(rgba(39, 64, 245, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(39, 64, 245, 0.07) 1px, transparent 1px);
+  background-size: 32px 32px;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+/* Единственное анимированное появление: график «рисуется» слева направо. */
+@keyframes wipe {
+  from {
+    clip-path: inset(-20px 100% -80px -20px);
+  }
+  to {
+    clip-path: inset(-20px -20px -80px -20px);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-inter), system-ui, sans-serif;
+.wipe {
+  animation: wipe 1.8s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+/* Ответ на действие: галочка «щёлкает» при отметке. */
+@keyframes pop {
+  0% {
+    transform: scale(0.5);
+  }
+  60% {
+    transform: scale(1.2);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.pop {
+  animation: pop 0.28s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .wipe,
+  .pop {
+    animation: none;
+  }
 }
