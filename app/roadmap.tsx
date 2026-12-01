@@ -1,10 +1,17 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Chart } from "./chart";
-import { YEARS, type Milestone, type Year } from "./roadmap-data";
+import { Globe } from "./globe";
+import {
+  SOURCE_TOPICS,
+  YEARS,
+  type Milestone,
+  type Year,
+} from "./roadmap-data";
 
-const STORAGE_KEY = "career-roadmap-2031:done";
+// v2: после смены состава пунктов старые отметки больше не подходят.
+const STORAGE_KEY = "career-roadmap-2031:done:v2";
 const EMPTY = "{}";
 
 const listeners = new Set<() => void>();
@@ -41,9 +48,20 @@ function notify() {
 
 const items = (y: Year) => [...y.skills, ...y.projects];
 
+const shortUrl = (url: string) =>
+  url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
+
+function matches(m: Milestone, q: string) {
+  if (!q) return true;
+  const hay = `${m.text} ${m.resource?.title ?? ""} ${m.resource?.url ?? ""}`;
+  return hay.toLowerCase().includes(q);
+}
+
 export function Roadmap() {
   const raw = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const done = parse(raw);
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
 
   function toggle(id: string) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...done, [id]: !done[id] }));
@@ -68,75 +86,139 @@ export function Roadmap() {
   const percent = Math.round((completed / total) * 100);
   const t = fractions.reduce((a, b) => a + b, 0) / YEARS.length;
 
+  const visible = YEARS.map((y, i) => ({
+    year: y,
+    fraction: fractions[i],
+    skills: y.skills.filter((m) => matches(m, q)),
+    projects: y.projects.filter((m) => matches(m, q)),
+  })).filter((v) => v.skills.length + v.projects.length > 0);
+
   return (
-    <main className="mx-auto w-full max-w-6xl px-5 pb-24 pt-14 sm:px-8 sm:pt-20">
-      <header className="mb-12 sm:mb-16">
-        <h1 className="max-w-4xl font-display text-[clamp(2.1rem,5.4vw,4.4rem)] font-extrabold leading-[1.08] tracking-[-0.02em]">
-          Из Spring Boot в <span className="whitespace-nowrap">ML-инженеры</span>
+    <div className="mx-auto w-full max-w-4xl px-5 sm:px-8">
+      <nav className="flex items-center justify-between py-6 text-sm">
+        <a href="#top" className="flex items-center gap-2.5 font-medium">
+          <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden>
+            <circle cx="11" cy="11" r="10" fill="none" stroke="currentColor" strokeOpacity="0.6" />
+            <ellipse cx="11" cy="11" rx="4" ry="10" fill="none" stroke="currentColor" strokeOpacity="0.6" />
+            <path d="M1 11h20" stroke="currentColor" strokeOpacity="0.6" />
+          </svg>
+          Карьерный роадмап
+        </a>
+        <a
+          href="https://github.com/obsidiantide/career-roadmap-2031"
+          className="text-muted transition-colors hover:text-ink"
+        >
+          GitHub ↗
+        </a>
+      </nav>
+
+      <header
+        id="top"
+        className="relative flex min-h-[26rem] flex-col items-center justify-center overflow-hidden py-16 text-center sm:min-h-[32rem]"
+      >
+        <Globe />
+        <h1 className="relative text-[clamp(2.6rem,8vw,5rem)] font-semibold leading-[0.98] tracking-[-0.05em]">
+          Я хочу стать
+          <br />
+          ML-инженером
         </h1>
-        <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">
-          Пять лет, {total} шагов: от преподавания Full Stack к должности Senior
-          ML-инженера к концу 2031 года. Каждый выполненный пункт продвигает
-          кривую вперёд.
+        <label className="relative mt-9 flex w-full max-w-md items-center gap-3 rounded-xl border border-ink/15 bg-ink/[0.04] px-4 py-3.5 shadow-[0_8px_40px_-12px_rgba(0,0,0,0.8)] backdrop-blur-md transition-colors focus-within:border-ink/40">
+          <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden className="shrink-0 text-muted">
+            <circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+            <path d="M12.5 12.5L16 16" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+          </svg>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Найти навык или ресурс…"
+            aria-label="Найти навык или ресурс"
+            className="w-full bg-transparent text-left outline-none placeholder:text-muted"
+          />
+        </label>
+        <p className="relative mt-5 text-sm text-muted">
+          Ресурсы из{" "}
+          <a
+            href="https://learn-anything.xyz"
+            className="text-ink underline decoration-ink/30 underline-offset-4 hover:decoration-ink"
+          >
+            Learn Anything
+          </a>
         </p>
       </header>
 
-      <Chart
-        years={YEARS.map((y, i) => ({
-          year: y.year,
-          title: y.title,
-          done: fractions[i] === 1,
-        }))}
-        t={raw === null ? 0 : t}
-        percent={raw === null ? 0 : percent}
-        completed={raw === null ? 0 : completed}
-        total={total}
-      />
+      <main className="space-y-6 pb-20">
+        <Chart
+          years={YEARS.map((y, i) => ({
+            year: y.year,
+            title: y.title,
+            done: fractions[i] === 1,
+          }))}
+          t={raw === null ? 0 : t}
+          percent={raw === null ? 0 : percent}
+          completed={raw === null ? 0 : completed}
+          total={total}
+        />
 
-      <div className="mt-8 divide-y divide-ink/10">
-        {YEARS.map((y, i) => (
-          <YearSection
-            key={y.year}
-            year={y}
+        {visible.length === 0 && (
+          <p className="rounded-2xl border border-ink/10 bg-sheet px-6 py-10 text-center text-muted">
+            По запросу «{query}» ничего не найдено. Попробуйте «Python» или
+            «трансформеры».
+          </p>
+        )}
+
+        {visible.map((v) => (
+          <YearPanel
+            key={v.year.year}
+            year={v.year}
+            skills={v.skills}
+            projects={v.projects}
             done={done}
-            fraction={fractions[i]}
+            fraction={v.fraction}
             onToggle={toggle}
           />
         ))}
-      </div>
+      </main>
 
-      <footer className="mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-ink/10 pt-8 text-sm text-muted">
-        <p className="max-w-md">
-          Отметки хранятся только в этом браузере. План редактируется в файле{" "}
-          <code className="font-mono text-ink">app/roadmap-data.ts</code>.
+      <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-ink/10 py-8 text-sm text-muted">
+        <p className="max-w-md leading-relaxed">
+          Темы:{" "}
+          {SOURCE_TOPICS.map((s, i) => (
+            <span key={s.url}>
+              {i > 0 && ", "}
+              <a
+                href={s.url}
+                className="underline decoration-ink/25 underline-offset-4 hover:text-ink"
+              >
+                {s.name}
+              </a>
+            </span>
+          ))}
+          . Отметки хранятся только в этом браузере.
         </p>
-        <div className="flex items-center gap-5">
-          <a
-            href="https://github.com/obsidiantide/career-roadmap-2031"
-            className="underline decoration-ink/30 underline-offset-4 hover:text-ink hover:decoration-ultra"
-          >
-            Код на GitHub
-          </a>
-          <button
-            type="button"
-            onClick={reset}
-            className="rounded-full border border-ink/20 px-4 py-2 text-ink transition-colors hover:border-ultra hover:text-ultra focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ultra"
-          >
-            Сбросить прогресс
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={reset}
+          className="rounded-full border border-ink/15 px-4 py-2 text-ink transition-colors hover:border-ink/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ultra"
+        >
+          Сбросить прогресс
+        </button>
       </footer>
-    </main>
+    </div>
   );
 }
 
-function YearSection({
+function YearPanel({
   year: y,
+  skills,
+  projects,
   done,
   fraction,
   onToggle,
 }: {
   year: Year;
+  skills: Milestone[];
+  projects: Milestone[];
   done: Record<string, boolean>;
   fraction: number;
   onToggle: (id: string) => void;
@@ -147,51 +229,43 @@ function YearSection({
   return (
     <section
       id={`y${y.year}`}
-      className="grid scroll-mt-6 gap-8 py-14 lg:grid-cols-[5fr_7fr] lg:gap-16"
+      className="scroll-mt-6 overflow-hidden rounded-2xl border border-ink/10 bg-sheet"
     >
-      <div className="lg:sticky lg:top-10 lg:self-start">
-        <h2>
-          <span className="block font-display text-[clamp(3.2rem,7vw,5.5rem)] font-black leading-none tracking-tight">
-            {y.year}
+      <div className="border-b border-ink/10 px-5 py-5 sm:px-7">
+        <div className="flex items-baseline justify-between gap-4">
+          <h2 className="text-xl font-semibold tracking-[-0.03em] sm:text-2xl">
+            <span className="tabular-nums">{y.year}</span>
+            <span className="ml-3 text-muted">{y.title}</span>
+          </h2>
+          <span className="shrink-0 text-sm tabular-nums text-muted">
+            {count}/{list.length}
           </span>
-          <span className="mt-3 block font-display text-xl font-bold leading-snug sm:text-2xl">
-            {y.title}
-          </span>
-        </h2>
-        <p className="mt-3 max-w-sm leading-relaxed text-muted">{y.focus}</p>
-        <div className="mt-5 flex max-w-sm items-center gap-4">
+        </div>
+        <p className="mt-2 text-sm leading-relaxed text-muted">{y.focus}</p>
+        <div
+          className="mt-4 h-1 overflow-hidden rounded-full bg-ink/10"
+          role="progressbar"
+          aria-label={`Прогресс ${y.year}`}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(fraction * 100)}
+        >
           <div
-            className="h-2 flex-1 overflow-hidden rounded-full bg-ink/10"
-            role="progressbar"
-            aria-label={`Прогресс ${y.year}`}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(fraction * 100)}
-          >
-            <div
-              className="h-full rounded-full bg-ultra transition-[width] duration-700"
-              style={{ width: `${fraction * 100}%` }}
-            />
-          </div>
-          {fraction === 1 ? (
-            <span className="rounded-full bg-marker px-3 py-1 text-xs font-semibold">
-              Готово
-            </span>
-          ) : (
-            <span className="font-mono text-xs text-muted">
-              {count}/{list.length}
-            </span>
-          )}
+            className="h-full rounded-full bg-ultra transition-[width] duration-700"
+            style={{ width: `${fraction * 100}%` }}
+          />
         </div>
       </div>
 
-      <div className="space-y-8">
-        <Group title="Навыки" list={y.skills} done={done} onToggle={onToggle} />
-        <Group title="Проекты" list={y.projects} done={done} onToggle={onToggle} />
-        <p className="rounded-[22px] bg-marker px-6 py-5 leading-relaxed">
-          <strong className="font-semibold">К концу года:</strong> {y.checkpoint}
-        </p>
+      <div className="space-y-5 px-2 py-5 sm:px-4">
+        <Group title="Навыки" list={skills} done={done} onToggle={onToggle} />
+        <Group title="Проекты" list={projects} done={done} onToggle={onToggle} />
       </div>
+
+      <p className="border-t border-ink/10 bg-ink/[0.03] px-5 py-4 text-sm leading-relaxed sm:px-7">
+        <span className="text-muted">К концу года: </span>
+        {y.checkpoint}
+      </p>
     </section>
   );
 }
@@ -207,34 +281,35 @@ function Group({
   done: Record<string, boolean>;
   onToggle: (id: string) => void;
 }) {
+  if (list.length === 0) return null;
   return (
     <div>
-      <h3 className="mb-3 text-sm font-semibold text-muted">{title}</h3>
-      <ul className="space-y-2.5">
+      <div className="mb-1 flex items-center gap-3 px-3 text-sm text-muted">
+        <h3>{title}</h3>
+        <span className="h-px flex-1 bg-ink/10" />
+      </div>
+      <ul>
         {list.map((m) => {
           const checked = !!done[m.id];
           return (
-            <li key={m.id}>
-              <label className="flex cursor-pointer items-start gap-4 rounded-[14px] border border-ink/10 bg-sheet px-4 py-3.5 transition-colors hover:border-ultra/50 has-[:checked]:border-transparent has-[:checked]:bg-ultra/[0.07] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ultra">
+            <li
+              key={m.id}
+              className="rounded-xl px-3 py-2.5 transition-colors hover:bg-ink/[0.04] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ultra"
+            >
+              <label className="flex cursor-pointer items-start gap-3.5">
                 <input
                   type="checkbox"
                   className="peer sr-only"
                   checked={checked}
                   onChange={() => onToggle(m.id)}
                 />
-                <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-lg border-2 border-ink/30 bg-sheet transition-colors peer-checked:border-ink peer-checked:bg-marker">
+                <span className="mt-px grid h-6 w-6 shrink-0 place-items-center rounded-md border border-ink/25 transition-colors peer-checked:border-ultra peer-checked:bg-ultra">
                   {checked && (
-                    <svg
-                      viewBox="0 0 16 16"
-                      width="14"
-                      height="14"
-                      className="pop"
-                      aria-hidden
-                    >
+                    <svg viewBox="0 0 16 16" width="14" height="14" className="pop" aria-hidden>
                       <path
                         d="M3 8.5l3.2 3L13 4.5"
                         fill="none"
-                        stroke="var(--color-ink)"
+                        stroke="var(--color-paper)"
                         strokeWidth="2.4"
                         strokeLinecap="round"
                         strokeLinejoin="round"
@@ -242,10 +317,38 @@ function Group({
                     </svg>
                   )}
                 </span>
-                <span className="leading-snug transition-colors peer-checked:text-muted peer-checked:line-through peer-checked:decoration-ink/30">
+                <span
+                  className={`leading-snug transition-colors ${
+                    checked ? "text-muted line-through decoration-ink/30" : ""
+                  }`}
+                >
                   {m.text}
                 </span>
               </label>
+              {m.resource && (
+                <a
+                  href={m.resource.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group/link ml-[2.375rem] mt-1.5 flex flex-wrap items-center gap-x-2 text-sm text-muted transition-colors hover:text-ink"
+                >
+                  <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden className="shrink-0">
+                    <path
+                      d="M6.5 9.5l3-3M7 4.5l.8-.8a3 3 0 014.2 4.2l-.8.8M9 11.5l-.8.8a3 3 0 01-4.2-4.2l.8-.8"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.4"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                  <span className="font-medium text-ink/85 group-hover/link:underline">
+                    {m.resource.title}
+                  </span>
+                  <span className="min-w-0 max-w-full truncate">
+                    {shortUrl(m.resource.url)}
+                  </span>
+                </a>
+              )}
             </li>
           );
         })}

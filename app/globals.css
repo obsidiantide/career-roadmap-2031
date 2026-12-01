@@ -1,34 +1,30 @@
 @import "tailwindcss";
 
 @theme inline {
-  --color-paper: #eef2f9;
-  --color-sheet: #ffffff;
-  --color-ink: #0f1a3d;
-  --color-muted: #5a6788;
-  --color-ultra: #2740f5;
-  --color-marker: #ffe45c;
-  --font-display: var(--font-unbounded), system-ui, sans-serif;
-  --font-sans: var(--font-golos), system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+  --color-paper: #0a0d11;
+  --color-sheet: #0f1318;
+  --color-ink: #f3f5f8;
+  --color-muted: #8b929d;
+  --color-ultra: #a9bbff;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
 }
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 html {
   scroll-behavior: smooth;
 }
 
-/* Миллиметровка: тонкая сетка как на листе для графиков. */
 body {
   background-color: var(--color-paper);
-  background-image:
-    linear-gradient(rgba(39, 64, 245, 0.07) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(39, 64, 245, 0.07) 1px, transparent 1px);
-  background-size: 32px 32px;
   color: var(--color-ink);
   font-family: var(--font-sans);
+}
+
+::selection {
+  background: rgba(169, 187, 255, 0.3);
 }
 
 /* Единственное анимированное появление: график «рисуется» слева направо. */
